@@ -7,10 +7,10 @@
 },
 {
 "url": "CI_Wasm_59/Binaries/Wasm/CI_Wasm_59-Wasm-Shipping.wasm",
-"size": 88901909,
-"sha1": "93712607ea958f41c8ddc11290aa354f6a060704",
+"size": 88901906,
+"sha1": "0e3b2a779da2ccca2d06bfb57f9e1fdc8fef63d5",
 "br": 0,
-"code": "aa3869df5c83368e35b465464218676f5c293147"
+"code": "467339ba6461e84dad216dd5f0bc91f730ece789"
 },
 {
 "url": "CI_Wasm_59/Content/Paks/CI_Wasm_59-Wasm_ASTC.pak",
