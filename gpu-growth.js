@@ -21,7 +21,11 @@
   wrap(D, 'createBindGroup', () => { c.bg++; });
   wrap(D, 'createBindGroupLayout', () => { c.layout++; });
   wrap(D, 'createSampler', () => { c.sampler++; });
-  wrap(D, 'createBuffer', (a) => { c.buf++; c.bufBytes += Number(a[0].size) || 0; if (a[0].mappedAtCreation) c.mapped++; });
+  // 24 Dec 2026: which buffers are made most (label, use, size), listed in PAGE GPU_BUFS lines
+  const kinds = new Map();
+  const use = (u) => [[1, 'mapread'], [2, 'mapwrite'], [4, 'copysrc'], [8, 'copydst'], [16, 'index'], [32, 'vertex'], [64, 'uniform'], [128, 'storage'], [256, 'indirect'], [512, 'query']].filter((x) => u & x[0]).map((x) => x[1]).join('+');
+  const note = (d) => { const k = (d.label || 'no name') + ' ' + use(d.usage) + ' ' + d.size + ' B' + (d.mappedAtCreation ? ' mapped' : ''); if (kinds.size < 4000 || kinds.has(k)) kinds.set(k, (kinds.get(k) || 0) + 1); };
+  wrap(D, 'createBuffer', (a) => { c.buf++; note(a[0]); c.bufBytes += Number(a[0].size) || 0; if (a[0].mappedAtCreation) c.mapped++; });
   wrap(D, 'createTexture', () => { c.tex++; });
   wrap(D, 'createCommandEncoder', () => { c.enc++; });
   wrap(GPUBuffer.prototype, 'destroy', () => { c.bufDestroyed++; });
@@ -39,6 +43,9 @@
       + '; writes ' + per('write') + '/s ' + MB((c.writeBytes - prev.writeBytes) / s) + ' MB/s; submits ' + per('submit') + '/s; samplers ' + c.sampler
       + '; tally ' + (typeof gpuMem !== 'undefined' && gpuMem.summary ? gpuMem.summary() : 'n/a');
     console.log('PAGE GPU_GROW ' + last);
+    const top = [...kinds].sort((x, y) => y[1] - x[1]).slice(0, 14).map((x) => (x[1] / s).toFixed(0) + '/s ' + x[0]);
+    if (top.length) console.log('PAGE GPU_BUFS ' + kinds.size + ' kinds: ' + top.join('; '));
+    kinds.clear();
     prev = { ...c }; prevT = t; lines++;
   };
   window.ueGpuGrow = { counts: c, report };
