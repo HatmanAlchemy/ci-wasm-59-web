@@ -23,7 +23,7 @@
   wrap(D, 'createSampler', () => { c.sampler++; });
   // 24 Dec 2026: which buffers are made most (label, use, size), listed in PAGE GPU_BUFS lines
   const kinds = new Map();
-  const use = (u) => [[1, 'mapread'], [2, 'mapwrite'], [4, 'copysrc'], [8, 'copydst'], [16, 'index'], [32, 'vertex'], [64, 'uniform'], [128, 'storage'], [256, 'indirect'], [512, 'query']].filter((x) => u & x[0]).map((x) => x[1]).join('+');
+  const use = (u) => [[1, 'mapread'], [2, 'mapwrite'], [4, 'copysrc'], [8, 'copydst'], [16, 'index'], [32, 'vertex'], [64, 'uniform'], [128, 'storage'], [256, 'indirect'], [512, 'query']].filter((x) => u & x[0]).map((x) => x[1]).join(',');   // commas: the log's masking hides long words joined with +
   const note = (d) => { const k = (d.label || 'no name') + ' ' + use(d.usage) + ' ' + d.size + ' B' + (d.mappedAtCreation ? ' mapped' : ''); if (kinds.size < 4000 || kinds.has(k)) kinds.set(k, (kinds.get(k) || 0) + 1); };
   wrap(D, 'createBuffer', (a) => { c.buf++; note(a[0]); c.bufBytes += Number(a[0].size) || 0; if (a[0].mappedAtCreation) c.mapped++; });
   wrap(D, 'createTexture', () => { c.tex++; });
@@ -44,7 +44,8 @@
       + '; tally ' + (typeof gpuMem !== 'undefined' && gpuMem.summary ? gpuMem.summary() : 'n/a');
     console.log('PAGE GPU_GROW ' + last);
     const top = [...kinds].sort((x, y) => y[1] - x[1]).slice(0, 14).map((x) => (x[1] / s).toFixed(0) + '/s ' + x[0]);
-    if (top.length) console.log('PAGE GPU_BUFS ' + kinds.size + ' kinds: ' + top.join('; '));
+    // four to a line: the page's log keeps only the first 500 characters of each line
+    for (let i = 0; i < top.length; i += 4) console.log('PAGE GPU_BUFS ' + kinds.size + ' kinds, ' + (i + 1) + '-' + Math.min(i + 4, top.length) + ': ' + top.slice(i, i + 4).join('; '));
     kinds.clear();
     prev = { ...c }; prevT = t; lines++;
   };
@@ -55,4 +56,34 @@
     window.addEventListener('ue-stop', () => clearInterval(id), { once: true });
   };
   window.addEventListener('ue-ready', start, { once: true });
+})();
+
+// 24 Dec 2026: a "Save log" button at the top middle, only with ?debug=1, so a log can be saved while the game is still running.
+// It presses the crash card's own "Download the log" button, which makes the same file.
+(() => {
+  if (new URLSearchParams(location.search).get('debug') !== '1') return;
+  const make = () => {
+    const log = document.getElementById('log');
+    if (!log || !document.body) return;
+    const b = document.createElement('button');
+    b.id = 'save-log';
+    b.type = 'button';
+    b.textContent = 'Save log';
+    b.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:10;font:14px system-ui;padding:10px 16px;border-radius:6px;border:0;background:#26a;color:#fff;touch-action:manipulation';
+    // the game must not see touches on the button
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) b.addEventListener(type, (e) => e.stopPropagation());
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      console.log('PAGE SAVE_LOG pressed: the game was still running (the "game stopped" line at the top of the file does not apply)');
+      if (window.ueGpuGrow) window.ueGpuGrow.report('at Save log');
+      log.click();
+      b.textContent = 'Log saved';
+      setTimeout(() => { b.textContent = 'Save log'; }, 2000);
+      const canvas = document.getElementById('canvas');
+      if (canvas) canvas.focus();
+    });
+    document.body.appendChild(b);
+    setInterval(() => { b.hidden = typeof failed !== 'undefined' && !!failed; }, 500);   // the crash card has its own button (failed: wasm-play.js)
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', make, { once: true }); else make();
 })();
